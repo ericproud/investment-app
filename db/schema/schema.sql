@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS PortfolioHoldings (
   stock_symbol VARCHAR(16) NOT NULL REFERENCES Stocks(symbol),
   num_shares NUMERIC(20, 6) NOT NULL,
   PRIMARY KEY (portfolio_id, stock_symbol),
-  CHECK (num_shares > 0)
+  CHECK (num_shares >= 0)
 );
 
 
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS StockTransactions (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CHECK (stock_transaction_type IN ('buy', 'sell')),
   CHECK (num_shares > 0),
-  CHECK (share_price >= 0)
+  CHECK (share_price > 0)
 );
 
 CREATE TABLE IF NOT EXISTS HistData (
