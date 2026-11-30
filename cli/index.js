@@ -2,6 +2,10 @@ import { input, password, select, confirm } from "@inquirer/prompts";
 import { loginMenu } from "./auth/login_menu.js";
 import { signUpMenu } from "./auth/sign_up_menu.js";
 import { dashboardMenu } from "./dashboard/dashboard_menu.js";
+import { manageFriendshipsMenu } from "./dashboard/friendships/manage_friendships_menu.js";
+import { viewFriendshipsMenu } from "./dashboard/friendships/view_friendships_menu.js";
+import { addFriendMenu } from "./dashboard/friendships/add_friend_menu.js";
+import { removeFriendMenu } from "./dashboard/friendships/remove_friend_menu.js";
 
 async function app() {
   let menu = "home";
