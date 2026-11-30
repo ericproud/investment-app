@@ -25,8 +25,8 @@ export async function getFriendState(user_id_1, user_id_2) {
   return await db.query(sql`
     SELECT friend_state 
     FROM FriendStates
-    WHERE low_user_id=${low_user_id} AND high_user_id=${high_user_id}
-    ;`);
+    WHERE low_user_id=${low_user_id} AND high_user_id=${high_user_id};
+    `);
 }
 
 export async function getFriends(user_id) {
@@ -35,11 +35,21 @@ export async function getFriends(user_id) {
     FROM FriendStates
     WHERE 
       (low_user_id=${user_id} OR high_user_id=${user_id}) AND
-      friend_state = 'accepted'
+      friend_state = 'accepted';
+    `);
+}
+
+export async function getPendingFriends(user_id) {
+  return await db.query(sql`
+    SELECT low_user_id, high_user_id 
+    FROM FriendStates
+    WHERE 
+      requester_user_id = ${user_id} AND
+      friend_state = 'pending'
     ;`);
 }
 
-export async function getIncomingFriendRequests(user_id) {
+export async function getIncomingFriends(user_id) {
   return await db.query(sql`
     SELECT requester_user_id, requested_at 
     FROM FriendStates

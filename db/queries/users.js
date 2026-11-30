@@ -28,6 +28,20 @@ export async function getDisplayName(user_id) {
   return user[0].display_name;
 }
 
+export async function getUserId(display_name) {
+  const user = await db.query(sql`
+    SELECT id
+    FROM Users
+    WHERE display_name=${display_name}
+    ;`);
+
+  if (user.length === 0) {
+    throw new Error("Invalid display name");
+  }
+
+  return user[0].id;
+}
+
 export async function signUp(email, password, display_name) {
   if (!email) {
     throw new Error("Must sign up with email");

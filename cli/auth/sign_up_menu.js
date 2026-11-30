@@ -1,5 +1,6 @@
 import { input, password } from "@inquirer/prompts";
 import { signUp } from "../../db/queries/users.js";
+import { setTimeout } from "node:timers/promises";
 
 export async function signUpMenu() {
   const email = await input({
@@ -21,6 +22,7 @@ export async function signUpMenu() {
     return "login";
   } catch (error) {
     console.log(error.message);
+    await setTimeout(2000);
     return "signUp";
   }
 }
