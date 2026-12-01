@@ -14,23 +14,42 @@ CREATE TABLE IF NOT EXISTS StockListReviews (
 
 export async function getStockListReviews(user_id, stock_list_id) {
   return await db.tx(async (tx) => {
-    const viewableStockLists = await getViewableStockLists(user_id);
+    const lists = await tx.query(sql`
+      SELECT user_id, is_public
+      FROM StockLists
+      WHERE id = ${stock_list_id};
+    `);
 
-    if (!viewableStockLists.some((list) => Number(list.id) === Number(stock_list_id))) {
+    if (lists.length !== 1) {
       throw new Error("Invalid stock list");
+    }
+
+    if (
+      lists[0].is_public ||
+      Number(lists[0].user_id) === Number(user_id)
+    ) {
+      return await tx.query(sql`
+        SELECT reviewer_user_id, review_body, updated_at
+        FROM StockListReviews
+        WHERE stock_list_id = ${stock_list_id};
+      `);
     }
 
     return await tx.query(sql`
       SELECT reviewer_user_id, review_body, updated_at
       FROM StockListReviews
-      WHERE stock_list_id=${stock_list_id}
-      ;`);
+      WHERE stock_list_id = ${stock_list_id}
+        AND reviewer_user_id = ${user_id};
+    `);
   });
 }
 
 export async function createStockListReview(user_id, stock_list_id, review_body) {
-  if (review_body.length === 0) {
+  if (typeof review_body !== 'string' || !review_body.trim()) {
     throw new Error("Review body can't be empty");
+  }
+  if (review_body.length > 4000) {
+    throw new Error("Review body exceeds 4000 characters");
   }
   return await db.tx(async (tx) => {
     const viewableStockLists = await getViewableStockLists(user_id);
@@ -50,19 +69,24 @@ export async function createStockListReview(user_id, stock_list_id, review_body)
   });
 }
 
+export async function getMyStockListReviews(user_id) {
+  return await db.query(sql`
+    SELECT stock_list_id, review_body, updated_at
+    FROM StockListReviews
+    WHERE reviewer_user_id = ${user_id}
+    ORDER BY stock_list_id;
+  `);
+}
+
 export async function deleteStockListReview(user_id, stock_list_id) {
-  return await db.tx(async (tx) => {
-    const viewableStockLists = await getViewableStockLists(user_id);
-
-    if (!viewableStockLists.some((list) => Number(list.id) === Number(stock_list_id))) {
-      throw new Error("Invalid stock list");
-    }
-
-    return await tx.query(sql`
-      DELETE FROM StockListReviews
-      WHERE 
-        stock_list_id = ${stock_list_id} AND
-        reviewer_user_id = ${user_id};
-      `);
-  });
+  const deleted = await db.query(sql`
+    DELETE FROM StockListReviews
+    WHERE stock_list_id = ${stock_list_id}
+      AND reviewer_user_id = ${user_id}
+    RETURNING stock_list_id;
+  `);
+  if (deleted.length !== 1) {
+    throw new Error("No review to delete");
+  }
+  return deleted;
 }
