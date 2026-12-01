@@ -81,3 +81,40 @@ export async function addNewData(
     `);
   });
 }
+
+export async function getCloseHistory(stock_symbol, from_date, to_date) {
+  validateDateRange(from_date, to_date);
+
+  return await db.query(sql`
+    SELECT at_date, close_price
+    FROM Data
+    WHERE stock_symbol = ${stock_symbol}
+      AND at_date >= ${from_date}
+      AND at_date <= ${to_date}
+    ORDER BY at_date;
+  `);
+}
+
+export async function getPortfolioCloseHistory(user_id, portfolio_id, stock_symbol, from_date, to_date) {
+  validateDateRange(from_date, to_date);
+  const rows = await db.query(sql`
+    SELECT h.stock_symbol, d.at_date, d.close_price
+    FROM Portfolios p
+    LEFT JOIN PortfolioHoldings h
+      ON h.portfolio_id = p.id AND h.stock_symbol = ${stock_symbol}
+    LEFT JOIN Data d
+      ON d.stock_symbol = h.stock_symbol
+      AND d.at_date >= ${from_date}
+      AND d.at_date <= ${to_date}
+    WHERE p.id = ${portfolio_id} AND p.user_id = ${user_id}
+    ORDER BY d.at_date;
+  `);
+  if (rows.length === 0) {
+    throw new Error("Invalid portfolio");
+  }
+  if (rows[0].stock_symbol === null) {
+    throw new Error("Stock is not held in this portfolio");
+  }
+  return rows.filter(row => row.at_date !== null)
+    .map(({ at_date, close_price }) => ({ at_date, close_price }));
+}
