@@ -75,6 +75,8 @@ export async function createStockTransaction(user_id, portfolio_id, stock_symbol
   }
 
   await db.tx(async (tx) => {
+    let deleteHolding = false;
+
     const owned = await tx.query(sql`
         SELECT id, cash_balance 
         FROM Portfolios
@@ -101,6 +103,8 @@ export async function createStockTransaction(user_id, portfolio_id, stock_symbol
       if (heldShares.length !== 1 || Number(heldShares[0].num_shares) < num_shares) {
         throw new Error("Insufficent number of shares in portfolio");
       }
+
+      deleteHolding = Number(heldShares[0].num_shares) === num_shares;
     }
 
     await tx.query(sql`
@@ -109,12 +113,29 @@ export async function createStockTransaction(user_id, portfolio_id, stock_symbol
       WHERE id = ${portfolio_id};
     `);
 
-    await tx.query(sql`
-      INSERT INTO PortfolioHoldings (portfolio_id, stock_symbol, num_shares)
-      VALUES (${portfolio_id}, ${stock_symbol}, ${num_shares_change})
-      ON CONFLICT (portfolio_id, stock_symbol)
-      DO UPDATE SET num_shares = PortfolioHoldings.num_shares + EXCLUDED.num_shares;
-    `);
+    if (stock_transaction_type === "sell") {
+      if (deleteHolding) {
+        await tx.query(sql`
+          DELETE FROM PortfolioHoldings
+          WHERE portfolio_id = ${portfolio_id}
+            AND stock_symbol = ${stock_symbol};
+        `);
+      } else {
+        await tx.query(sql`
+          UPDATE PortfolioHoldings
+          SET num_shares = num_shares - ${num_shares}
+          WHERE portfolio_id = ${portfolio_id}
+            AND stock_symbol = ${stock_symbol};
+        `);
+      }
+    } else {
+      await tx.query(sql`
+        INSERT INTO PortfolioHoldings (portfolio_id, stock_symbol, num_shares)
+        VALUES (${portfolio_id}, ${stock_symbol}, ${num_shares_change})
+        ON CONFLICT (portfolio_id, stock_symbol)
+        DO UPDATE SET num_shares = PortfolioHoldings.num_shares + EXCLUDED.num_shares;
+      `);
+    }
 
     await tx.query(sql`
       INSERT INTO StockTransactions (portfolio_id, stock_symbol, stock_transaction_type, num_shares, share_price)
