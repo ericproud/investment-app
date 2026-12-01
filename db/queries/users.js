@@ -1,7 +1,6 @@
-import connect, { sql } from "@databases/pg";
+import { db, sql } from '../client.js';
 import bcrypt from "bcrypt";
 
-const db = connect();
 
 const saltRounds = 10;
 
