@@ -165,12 +165,47 @@ export async function removeFriendship(user_id_1, user_id_2) {
   const low_user_id = Math.min(user_id_1, user_id_2);
   const high_user_id = Math.max(user_id_1, user_id_2);
 
-  return await db.query(sql`
-    UPDATE FriendStates
-    SET friend_state= 'removed', state_at = CURRENT_TIMESTAMP
-    WHERE 
-      friend_state = 'accepted' AND 
-      low_user_id = ${low_user_id} AND
-      high_user_id = ${high_user_id};
+  return await db.tx(async (tx) => {
+    const friendship = await tx.query(sql`
+      SELECT friend_state
+      FROM FriendStates
+      WHERE low_user_id = ${low_user_id}
+        AND high_user_id = ${high_user_id};
     `);
+
+    if (friendship.length !== 1 || friendship[0].friend_state !== "accepted") {
+      throw new Error("Invalid friendship");
+    }
+
+    const result = await tx.query(sql`
+      UPDATE FriendStates
+      SET friend_state = 'removed', state_at = CURRENT_TIMESTAMP
+      WHERE low_user_id = ${low_user_id}
+        AND high_user_id = ${high_user_id};
+    `);
+
+    await tx.query(sql`
+      DELETE FROM StockListShares
+      WHERE
+        (
+          recipient_user_id = ${user_id_2}
+          AND stock_list_id IN (
+            SELECT id
+            FROM StockLists
+            WHERE user_id = ${user_id_1}
+          )
+        )
+        OR
+        (
+          recipient_user_id = ${user_id_1}
+          AND stock_list_id IN (
+            SELECT id
+            FROM StockLists
+            WHERE user_id = ${user_id_2}
+          )
+        );
+    `);
+
+    return result;
+  });
 }
