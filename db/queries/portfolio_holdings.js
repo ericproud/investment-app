@@ -119,3 +119,40 @@ export async function sellShares(user_id, portfolio_id, stock_symbol, num_shares
     `);
   });
 }
+
+export async function getPortfolioHoldingValues(user_id, portfolio_id) {
+  return await db.tx(async (tx) => {
+    const owned = await tx.query(sql`
+      SELECT id
+      FROM Portfolios
+      WHERE id = ${portfolio_id} AND user_id = ${user_id};
+    `);
+
+    if (owned.length !== 1) {
+      throw new Error("Invalid portfolio");
+    }
+
+    return await tx.query(sql`
+      SELECT
+        priced.stock_symbol,
+        priced.num_shares,
+        priced.latest_close,
+        priced.num_shares * priced.latest_close AS line_value
+      FROM (
+        SELECT
+          h.stock_symbol,
+          h.num_shares,
+          (
+            SELECT d.close_price
+            FROM Data d
+            WHERE d.stock_symbol = h.stock_symbol
+            ORDER BY d.at_date DESC
+            LIMIT 1
+          ) AS latest_close
+        FROM PortfolioHoldings h
+        WHERE h.portfolio_id = ${portfolio_id}
+      ) priced
+      ORDER BY priced.stock_symbol;
+    `);
+  });
+}
