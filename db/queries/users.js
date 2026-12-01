@@ -69,10 +69,18 @@ export async function signUp(email, password, display_name) {
 
     const hash = bcrypt.hashSync(password, saltRounds);
 
-    return await tx.query(sql`
+    const users = await tx.query(sql`
       INSERT INTO Users (email, password_hash, display_name)
-      VALUES (${email}, ${hash}, ${display_name});
+      VALUES (${email}, ${hash}, ${display_name})
+      RETURNING id;
       `);
+
+    await tx.query(sql`
+      INSERT INTO Portfolios (user_id, label)
+      VALUES (${users[0].id}, 'Default');
+      `);
+
+    return users[0].id;
   });
 }
 
