@@ -1,5 +1,5 @@
 import { db, sql } from '../client.js';
-import { getFriendState } from "./friend_states";
+import { getFriendState } from "./friend_states.js";
 
 
 /*

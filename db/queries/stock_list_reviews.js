@@ -1,5 +1,5 @@
 import { db, sql } from '../client.js';
-import { getViewableStockLists } from "./stock_lists";
+import { getViewableStockLists } from "./stock_lists.js";
 
 
 /*
