@@ -1,4 +1,5 @@
 import { db, sql } from '../client.js';
+import { getPortfolioHoldingValues } from './portfolio_holdings.js';
 
 
 /*
@@ -90,4 +91,33 @@ export async function deletePortfolio(user_id, portfolio_id) {
         user_id = ${user_id};
     `);
   });
+}
+
+export async function getPortfolioValue(user_id, portfolio_id) {
+  const portfolio = await db.query(sql`
+    SELECT cash_balance
+    FROM Portfolios
+    WHERE id = ${portfolio_id} AND user_id = ${user_id};
+  `);
+
+  if (portfolio.length !== 1) {
+    throw new Error("Invalid portfolio");
+  }
+
+  const holdings = await getPortfolioHoldingValues(user_id, portfolio_id);
+  const stock_value = holdings.reduce((total, holding) => {
+    if (holding.latest_close === null) {
+      throw new Error(`Missing price data for ${holding.stock_symbol}`);
+    }
+
+    return total + Number(holding.line_value);
+  }, 0);
+
+  const cash_balance = Number(portfolio[0].cash_balance);
+
+  return {
+    cash_balance,
+    stock_value,
+    market_value: cash_balance + stock_value,
+  };
 }
