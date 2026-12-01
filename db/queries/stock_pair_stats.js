@@ -1,6 +1,5 @@
-import connect, { sql } from "@databases/pg";
+import { db, sql } from '../client.js';
 
-const db = connect();
 
 /*
 CREATE TABLE IF NOT EXISTS StockPairStats (
@@ -39,7 +38,7 @@ export async function getStockPairStats(stock_symbol_1, stock_symbol_2, from_dat
         to_date=${to_date};
       `);
 
-    if (stockStats.length === 0) {
+    if (stockPairStats.length === 0) {
       await createStockPairStats(low_stock_symbol, high_stock_symbol, from_date, to_date);
 
       stockPairStats = await tx.query(sql`

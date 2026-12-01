@@ -1,6 +1,5 @@
-import connect, { sql } from "@databases/pg";
+import { db, sql } from '../client.js';
 
-const db = connect();
 
 /*
 CREATE TABLE IF NOT EXISTS FriendStates (

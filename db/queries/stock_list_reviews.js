@@ -1,7 +1,6 @@
-import connect, { sql } from "@databases/pg";
-import { getViewableStockLists } from "./stock_lists";
+import { db, sql } from '../client.js';
+import { getViewableStockLists } from "./stock_lists.js";
 
-const db = connect();
 
 /*
 CREATE TABLE IF NOT EXISTS StockListReviews (
