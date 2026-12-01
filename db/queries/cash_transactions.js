@@ -46,12 +46,19 @@ export async function makeCashTransactionInPortfolio(user_id, portfolio_id, cash
 
   await db.tx(async (tx) => {
     const owned = await tx.query(sql`
-      SELECT id FROM Portfolios
+      SELECT id, cash_balance FROM Portfolios
       WHERE id = ${portfolio_id} AND user_id = ${user_id};
     `);
 
     if (owned.length !== 1) {
       throw new Error("Invalid portfolio");
+    }
+
+    if (
+      cash_transaction_type === "withdrawal" &&
+      Number(owned[0].cash_balance) < amount
+    ) {
+      throw new Error("Insufficient cash balance");
     }
 
     await tx.query(sql`
