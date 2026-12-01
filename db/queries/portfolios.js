@@ -73,6 +73,16 @@ export async function deletePortfolio(user_id, portfolio_id) {
       throw new Error("Invalid portfolio");
     }
 
+    const portfolios = await tx.query(sql`
+      SELECT id
+      FROM Portfolios
+      WHERE user_id = ${user_id};
+    `);
+
+    if (portfolios.length <= 1) {
+      throw new Error("Cannot delete last portfolio");
+    }
+
     return await tx.query(sql`
       DELETE FROM Portfolios 
       WHERE 
