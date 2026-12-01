@@ -62,7 +62,7 @@ export async function createStockTransaction(user_id, portfolio_id, stock_symbol
     throw new Error("Invalid number of shares");
   }
 
-  if (share_price <= 0) {
+  if (share_price < 0) {
     throw new Error("Invalid share price");
   }
 
