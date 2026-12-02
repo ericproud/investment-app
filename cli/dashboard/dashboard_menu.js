@@ -1,24 +1,30 @@
-import { input, password, select, confirm } from "@inquirer/prompts";
+import { select } from "@inquirer/prompts";
 import { manageFriendshipsMenu } from "./friendships/manage_friendships_menu.js";
+import { portfolioMenu } from "./portfolio_menu.js";
+import { stockListMenu } from "./stock_list_menu.js";
+import { analyticsMenu } from "./analytics_menu.js";
+import { runAction } from "./menu_helpers.js";
 
 export async function dashboardMenu(session) {
-  console.clear();
-  console.log("Dashboard");
-
-  let menu = await select({
+  console.log("Dashboard - " + session.display_name);
+  const menu = await select({
     message: "Select an option:",
     choices: [
-      { name: "Go Back", value: "home" },
+      { name: "Log Out", value: "home" },
       { name: "Manage Friendships", value: "manageFriendships" },
       { name: "My Portfolios", value: "portfolios" },
       { name: "My Stock Lists", value: "stockLists" },
-      { name: "View Others Stock Lists", value: "otherStockLists" },
-      { name: "View Stock Data", value: "stockData" },
-      { name: "View Stock Pair Data", value: "stockPairData" },
+      { name: "View Other Stock Lists", value: "otherStockLists" },
+      { name: "Market Data and Analytics", value: "analytics" },
     ],
   });
-
-  if (menu === "manageFriendships") {
-    menu = await manageFriendshipsMenu(session);
-  }
+  if (menu === "home") return "home";
+  await runAction(async () => {
+    if (menu === "manageFriendships") await manageFriendshipsMenu(session);
+    if (menu === "portfolios") await portfolioMenu(session);
+    if (menu === "stockLists") await stockListMenu(session, true);
+    if (menu === "otherStockLists") await stockListMenu(session, false);
+    if (menu === "analytics") await analyticsMenu(session);
+  });
+  return "dashboard";
 }
