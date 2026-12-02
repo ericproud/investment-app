@@ -1,5 +1,6 @@
 import { db, sql } from '../client.js';
 import { dateNumber, validateDateRange } from './date_validation.js';
+import { invalidatePriceStats } from './stats_cache.js';
 
 
 export async function getData(stock_symbol, from_date, to_date) {
@@ -58,7 +59,7 @@ export async function addNewData(
       throw new Error("Price data already exists for this date");
     }
 
-    return await tx.query(sql`
+    const inserted = await tx.query(sql`
       INSERT INTO NewData (
         stock_symbol,
         at_date,
@@ -79,6 +80,8 @@ export async function addNewData(
       )
       RETURNING stock_symbol, at_date;
     `);
+    await invalidatePriceStats(tx, stock_symbol);
+    return inserted;
   });
 }
 
