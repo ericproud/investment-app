@@ -131,3 +131,27 @@ export async function changeStockListPublicStatus(user_id, stock_list_id, is_pub
         `);
   });
 }
+
+export async function renameStockList(user_id, stock_list_id, label) {
+  if (typeof label !== 'string' || !label.trim()) {
+    throw new Error("Stock list label is required");
+  }
+  label = label.trim();
+  if (label.length > 128) {
+    throw new Error("Stock list label exceeds 128 characters");
+  }
+
+  const updated = await db.query(sql`
+    UPDATE StockLists
+    SET label = ${label}
+    WHERE id = ${stock_list_id}
+      AND user_id = ${user_id}
+    RETURNING id;
+  `);
+
+  if (updated.length !== 1) {
+    throw new Error("Invalid stock list");
+  }
+
+  return updated[0].id;
+}
