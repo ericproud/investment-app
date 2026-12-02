@@ -1,4 +1,5 @@
 import { db, sql } from '../client.js';
+import { validateDateRange } from './date_validation.js';
 
 
 /*
@@ -47,6 +48,7 @@ import { db, sql } from '../client.js';
   */
 
 export async function getStockStat(stock_symbol, from_date, to_date) {
+  validateDateRange(from_date, to_date);
   return await db.tx(async (tx) => {
     let stockStats = await tx.query(sql`
       SELECT coefficient_of_variance, beta
@@ -55,7 +57,7 @@ export async function getStockStat(stock_symbol, from_date, to_date) {
       `);
 
     if (stockStats.length === 0) {
-      await createStockStat(stock_symbol, from_date, to_date);
+      await createStockStat(stock_symbol, from_date, to_date, tx);
 
       stockStats = await tx.query(sql`
         SELECT coefficient_of_variance, beta
@@ -72,54 +74,48 @@ export async function getStockStat(stock_symbol, from_date, to_date) {
   });
 }
 
-export async function createStockStat(stock_symbol, from_date, to_date) {
-  await db.tx(async (tx) => {
+export async function createStockStat(stock_symbol, from_date, to_date, transaction = null) {
+  validateDateRange(from_date, to_date);
+  const calculate = async (tx) => {
     const stockStats = await tx.query(sql`
       WITH 
+        PreviousClose AS (
+          SELECT stock_symbol, at_date, close_price,
+            LAG(close_price) OVER (PARTITION BY stock_symbol ORDER BY at_date) AS previous_close
+          FROM Data
+          WHERE at_date <= ${to_date}
+        ),
         ReturnData AS (
-          SELECT curr.stock_symbol, curr.at_date, (curr.close_price - prev.close_price) / prev.close_price AS percent_return
-          FROM Data curr
-          LEFT JOIN Data prev
-            ON curr.stock_symbol = prev.stock_symbol
-            AND prev.at_date = (
-              SELECT MAX(d.at_date)
-              FROM Data d
-              WHERE d.stock_symbol = curr.stock_symbol
-                AND d.at_date < curr.at_date
-            )
+          SELECT stock_symbol, at_date,
+            (close_price - previous_close) / NULLIF(previous_close, 0) AS percent_return
+          FROM PreviousClose
+          WHERE at_date >= ${from_date}
         ),
-        MarketReturnData AS (
-          SELECT at_date, AVG(percent_return) as percent_return
+        AlignedReturns AS (
+          SELECT at_date,
+            AVG(percent_return) AS market_return,
+            MAX(percent_return) FILTER (WHERE stock_symbol = ${stock_symbol}) AS stock_return
           FROM ReturnData
-          WHERE
-            at_date >= ${from_date} AND
-            at_date <= ${to_date}
           GROUP BY at_date
-
-        ),
-        StockReturnData AS (
-          SELECT at_date, percent_return
-          FROM ReturnData
-          WHERE 
-            stock_symbol = ${stock_symbol} AND
-            at_date >= ${from_date} AND
-            at_date <= ${to_date}
         )
       SELECT
-        STDDEV(StockReturnData.percent_return) / AVG(StockReturnData.percent_return) AS coefficient_of_variance, 
-        COVAR_SAMP(MarketReturnData.percent_return, StockReturnData.percent_return) / VARIANCE(MarketReturnData.percent_return) AS beta
-      FROM MarketReturnData
-      JOIN StockReturnData
-      ON MarketReturnData.at_date = StockReturnData.at_date;
+        STDDEV(stock_return) / NULLIF(AVG(stock_return), 0) AS coefficient_of_variance,
+        COVAR_SAMP(market_return, stock_return) / NULLIF(VARIANCE(market_return), 0) AS beta
+      FROM AlignedReturns
+      WHERE stock_return IS NOT NULL AND market_return IS NOT NULL;
       `);
 
-    if (stockStats.length !== 1) {
-      throw new Error("Couldn't calculate stock stats");
+    if (stockStats.length !== 1 ||
+        [stockStats[0].coefficient_of_variance, stockStats[0].beta].some(
+          value => value === null || !Number.isFinite(Number(value)))) {
+      throw new Error("Insufficient price history or undefined stock statistics");
     }
 
     await tx.query(sql`
       INSERT INTO StockStats (stock_symbol, from_date, to_date, coefficient_of_variance, beta)
       VALUES (${stock_symbol}, ${from_date}, ${to_date}, ${stockStats[0].coefficient_of_variance}, ${stockStats[0].beta})
+      ON CONFLICT (stock_symbol, from_date, to_date) DO NOTHING;
       `);
-  });
+  };
+  return transaction ? await calculate(transaction) : await db.tx(calculate);
 }
