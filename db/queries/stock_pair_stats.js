@@ -1,4 +1,5 @@
 import { db, sql } from '../client.js';
+import { validateDateRange } from './date_validation.js';
 
 
 /*
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS StockPairStats (
 */
 
 export async function getStockPairStats(stock_symbol_1, stock_symbol_2, from_date, to_date) {
+  validateDateRange(from_date, to_date);
   let low_stock_symbol;
   let high_stock_symbol;
   if (stock_symbol_1 > stock_symbol_2) {
@@ -39,7 +41,7 @@ export async function getStockPairStats(stock_symbol_1, stock_symbol_2, from_dat
       `);
 
     if (stockPairStats.length === 0) {
-      await createStockPairStats(low_stock_symbol, high_stock_symbol, from_date, to_date);
+      await createStockPairStats(low_stock_symbol, high_stock_symbol, from_date, to_date, tx);
 
       stockPairStats = await tx.query(sql`
         SELECT covariance, correlation
@@ -59,7 +61,8 @@ export async function getStockPairStats(stock_symbol_1, stock_symbol_2, from_dat
   });
 }
 
-export async function createStockPairStats(stock_symbol_1, stock_symbol_2, from_date, to_date) {
+export async function createStockPairStats(stock_symbol_1, stock_symbol_2, from_date, to_date, transaction = null) {
+  validateDateRange(from_date, to_date);
   let low_stock_symbol;
   let high_stock_symbol;
   if (stock_symbol_1 > stock_symbol_2) {
@@ -70,52 +73,47 @@ export async function createStockPairStats(stock_symbol_1, stock_symbol_2, from_
     high_stock_symbol = stock_symbol_2;
   }
 
-  await db.tx(async (tx) => {
+  const calculate = async (tx) => {
     const stockPairStats = await tx.query(sql`
       WITH 
+        PreviousClose AS (
+          SELECT stock_symbol, at_date, close_price,
+            LAG(close_price) OVER (PARTITION BY stock_symbol ORDER BY at_date) AS previous_close
+          FROM Data
+          WHERE at_date <= ${to_date}
+            AND stock_symbol IN (${low_stock_symbol}, ${high_stock_symbol})
+        ),
         ReturnData AS (
-          SELECT curr.stock_symbol, curr.at_date, (curr.close_price - prev.close_price) / prev.close_price AS percent_return
-          FROM Data curr
-          LEFT JOIN Data prev
-            ON curr.stock_symbol = prev.stock_symbol
-            AND prev.at_date = (
-              SELECT MAX(d.at_date)
-              FROM Data d
-              WHERE d.stock_symbol = curr.stock_symbol
-                AND d.at_date < curr.at_date
-            )
+          SELECT stock_symbol, at_date,
+            (close_price - previous_close) / NULLIF(previous_close, 0) AS percent_return
+          FROM PreviousClose
+          WHERE at_date >= ${from_date}
         ),
-        LowStockReturnData AS (
-          SELECT at_date, percent_return
+        AlignedReturns AS (
+          SELECT at_date,
+            MAX(percent_return) FILTER (WHERE stock_symbol = ${low_stock_symbol}) AS low_return,
+            MAX(percent_return) FILTER (WHERE stock_symbol = ${high_stock_symbol}) AS high_return
           FROM ReturnData
-          WHERE 
-            stock_symbol = ${low_stock_symbol} AND
-            at_date >= ${from_date} AND
-            at_date <= ${to_date}
-        ),
-        HighStockReturnData AS (
-          SELECT at_date, percent_return
-          FROM ReturnData
-          WHERE 
-            stock_symbol = ${high_stock_symbol} AND
-            at_date >= ${from_date} AND
-            at_date <= ${to_date}
+          GROUP BY at_date
         )
       SELECT
-        CORR(LowStockReturnData.percent_return, HighStockReturnData.percent_return) AS correlation, 
-        COVAR_SAMP(LowStockReturnData.percent_return, HighStockReturnData.percent_return) AS covariance
-      FROM LowStockReturnData
-      JOIN HighStockReturnData
-      ON LowStockReturnData.at_date = HighStockReturnData.at_date;
+        CORR(low_return, high_return) AS correlation,
+        COVAR_SAMP(low_return, high_return) AS covariance
+      FROM AlignedReturns
+      WHERE low_return IS NOT NULL AND high_return IS NOT NULL;
       `);
 
-    if (stockPairStats.length !== 1) {
-      throw new Error("Couldn't calculate stock stats");
+    if (stockPairStats.length !== 1 ||
+        [stockPairStats[0].correlation, stockPairStats[0].covariance].some(
+          value => value === null || !Number.isFinite(Number(value)))) {
+      throw new Error("Insufficient price history or undefined pair statistics");
     }
 
     await tx.query(sql`
       INSERT INTO StockPairStats (low_stock_symbol, high_stock_symbol, from_date, to_date, correlation, covariance)
       VALUES (${low_stock_symbol}, ${high_stock_symbol}, ${from_date}, ${to_date}, ${stockPairStats[0].correlation}, ${stockPairStats[0].covariance})
+      ON CONFLICT (low_stock_symbol, high_stock_symbol, from_date, to_date) DO NOTHING;
       `);
-  });
+  };
+  return transaction ? await calculate(transaction) : await db.tx(calculate);
 }
