@@ -45,22 +45,30 @@ export async function getSharedStockLists(user_id) {
 
 export async function getViewableStockLists(user_id) {
   return await db.query(sql`
-    SELECT id, user_id, label, is_public
-    FROM StockLists
-    WHERE is_public IS TRUE
-
-    UNION
-
-    SELECT StockLists.id, StockLists.user_id, StockLists.label, StockLists.is_public
-    FROM StockLists
-    JOIN StockListShares ON StockLists.id=StockListShares.stock_list_id
-    WHERE StockListShares.recipient_user_id=${user_id}
-
-    UNION 
-
-    SELECT id, user_id, label, is_public
-    FROM StockLists
-    WHERE user_id=${user_id};
+    WITH ActiveShares AS (
+      SELECT s.stock_list_id, s.recipient_user_id
+      FROM StockListShares s
+      JOIN StockLists l ON l.id = s.stock_list_id
+      JOIN FriendStates f
+        ON f.low_user_id = LEAST(l.user_id, s.recipient_user_id)
+        AND f.high_user_id = GREATEST(l.user_id, s.recipient_user_id)
+        AND f.friend_state = 'accepted'
+    )
+    SELECT l.id, l.user_id, l.label, l.is_public,
+      CASE
+        WHEN l.is_public THEN 'public'
+        WHEN EXISTS (
+          SELECT 1 FROM ActiveShares s WHERE s.stock_list_id = l.id
+        ) THEN 'shared'
+        ELSE 'private'
+      END AS visibility
+    FROM StockLists l
+    WHERE l.is_public OR l.user_id = ${user_id}
+      OR EXISTS (
+        SELECT 1 FROM ActiveShares s
+        WHERE s.stock_list_id = l.id AND s.recipient_user_id = ${user_id}
+      )
+    ORDER BY l.id;
     `);
 }
 
@@ -129,5 +137,93 @@ export async function changeStockListPublicStatus(user_id, stock_list_id, is_pub
         SET is_public = ${is_public}
         WHERE id = ${stock_list_id};
         `);
+  });
+}
+
+export async function renameStockList(user_id, stock_list_id, label) {
+  if (typeof label !== 'string' || !label.trim()) {
+    throw new Error("Stock list label is required");
+  }
+  label = label.trim();
+  if (label.length > 128) {
+    throw new Error("Stock list label exceeds 128 characters");
+  }
+
+  const updated = await db.query(sql`
+    UPDATE StockLists
+    SET label = ${label}
+    WHERE id = ${stock_list_id}
+      AND user_id = ${user_id}
+    RETURNING id;
+  `);
+
+  if (updated.length !== 1) {
+    throw new Error("Invalid stock list");
+  }
+
+  return updated[0].id;
+}
+
+export async function setStockListHolding(
+  user_id,
+  stock_list_id,
+  stock_symbol,
+  num_shares,
+) {
+  if (!Number.isFinite(num_shares) || num_shares <= 0) {
+    throw new Error("Invalid number of shares");
+  }
+
+  return await db.tx(async (tx) => {
+    const owned = await tx.query(sql`
+      SELECT id
+      FROM StockLists
+      WHERE id = ${stock_list_id}
+        AND user_id = ${user_id};
+    `);
+
+    if (owned.length !== 1) {
+      throw new Error("Invalid stock list");
+    }
+
+    return await tx.query(sql`
+      INSERT INTO StockListHoldings (stock_list_id, stock_symbol, num_shares)
+      VALUES (${stock_list_id}, ${stock_symbol}, ${num_shares})
+      ON CONFLICT (stock_list_id, stock_symbol)
+      DO UPDATE SET num_shares = EXCLUDED.num_shares
+      RETURNING stock_symbol, num_shares;
+    `);
+  });
+}
+
+export async function removeStockListHolding(
+  user_id,
+  stock_list_id,
+  stock_symbol,
+) {
+  return await db.tx(async (tx) => {
+    const owned = await tx.query(sql`
+      SELECT id
+      FROM StockLists
+      WHERE id = ${stock_list_id}
+        AND user_id = ${user_id};
+    `);
+
+    if (owned.length !== 1) {
+      throw new Error("Invalid stock list");
+    }
+
+    const removed = await tx.query(sql`
+      DELETE FROM StockListHoldings
+      WHERE stock_list_id = ${stock_list_id}
+        AND stock_symbol = ${stock_symbol}
+      RETURNING stock_symbol;
+    `);
+
+    if (removed.length !== 1) {
+      throw new Error("Invalid stock holding");
+    }
+
+    return removed[0].stock_symbol;
   });
 }
