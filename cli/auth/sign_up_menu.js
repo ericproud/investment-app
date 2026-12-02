@@ -23,6 +23,6 @@ export async function signUpMenu() {
   } catch (error) {
     console.log(error.message);
     await setTimeout(2000);
-    return "signUp";
+    return "home";
   }
 }
