@@ -18,4 +18,5 @@ Thumbs.db
 *.swp
 *.swo
 
-SP500History.csv
+db/static_data/SP500New.csv
+db/static_data/StockSymbols.csv
