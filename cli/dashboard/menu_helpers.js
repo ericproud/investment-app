@@ -93,14 +93,6 @@ export function printTable(rows) {
             value = new Date(value).toLocaleString();
           } else if (key.includes("date")) {
             if (typeof value !== "string") value = new Date(value).toLocaleDateString();
-          } else if (key.includes("predicted")) {
-            value = "$" + Number(value).toFixed(2);
-          } else if (key.includes("price")) {
-            value = "$" + Number(value).toFixed(2);
-          } else if (key.includes("volume")) {
-            value = Number(value).toLocaleString();
-          } else if (key.includes("id")) {
-            value = Number(value);
           } else {
             value = value;
           }
