@@ -1,6 +1,5 @@
-import { db, sql } from '../client.js';
+import { db, sql } from "../client.js";
 import bcrypt from "bcrypt";
-
 
 const saltRounds = 10;
 
@@ -110,7 +109,7 @@ export async function login(email = "", display_name = "", password) {
     }
 
     if (user.length === 0) {
-      throw new Error("Invalid username or password");
+      throw new Error("Invalid email or password");
     }
 
     const password_hash = user[0].password_hash;

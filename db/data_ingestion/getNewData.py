@@ -16,4 +16,5 @@ for code in codes:
 df = pd.concat(tables)          
 df.index.name = "Timestamp"
 df["Volume"] = df["Volume"].astype("int64")
+df[["Open", "High", "Low", "Close"]] = df[["Open", "High", "Low", "Close"]].round(2)
 df[["Open", "High", "Low", "Close", "Volume", "Code"]].to_csv("../static_data/SP500New.csv")
