@@ -77,7 +77,7 @@ async function listDetail(user, id, owned) {
     await runAction(async () => {
       switch (action) {
         case "view":
-          const holdings = await lists.getStockListHoldings(user, id);
+          printTable(await lists.getStockListHoldings(user, id));
           break;
         case "reviews":
           printTable(await reviews.getStockListReviews(user, id));
