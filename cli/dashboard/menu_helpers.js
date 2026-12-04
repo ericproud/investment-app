@@ -92,7 +92,9 @@ export function printTable(rows) {
           if (key.includes("_at")) {
             value = new Date(value).toLocaleString();
           } else if (key.includes("date")) {
-            value = new Date(value).toLocaleDateString();
+            if (typeof value !== "string") value = new Date(value).toLocaleDateString();
+          } else if (key.includes("predicted")) {
+            value = "$" + Number(value).toFixed(2);
           } else if (key.includes("price")) {
             value = "$" + Number(value).toFixed(2);
           } else if (key.includes("volume")) {
