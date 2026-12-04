@@ -1,6 +1,7 @@
 import { input, password, select, confirm } from "@inquirer/prompts";
 import { getFriends, getPendingFriends, getIncomingFriends } from "../../../db/queries/friend_states.js";
 import { getDisplayName } from "../../../db/queries/users.js";
+import { leave } from "../menu_helpers.js";
 
 export async function viewFriendshipsMenu(session) {
   console.clear();
@@ -55,4 +56,6 @@ export async function viewFriendshipsMenu(session) {
     message: "Select an option:",
     choices: [{ name: "Go Back", value: "manageFriendships" }],
   });
+
+  await leave();
 }

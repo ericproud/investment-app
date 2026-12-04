@@ -2,6 +2,7 @@ import { input, password, select, confirm } from "@inquirer/prompts";
 import { getUserId } from "../../../db/queries/users.js";
 import { sendFriendRequest } from "../../../db/queries/friend_states.js";
 import { setTimeout } from "node:timers/promises";
+import { leave } from "../menu_helpers.js";
 
 export async function addFriendMenu(session) {
   const friend_display_name = await input({
@@ -14,7 +15,6 @@ export async function addFriendMenu(session) {
     await sendFriendRequest(session.user_id, friend_user_id);
   } catch (error) {
     console.log(error.message);
-    await setTimeout(2000);
   }
-
+  await leave();
 }

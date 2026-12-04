@@ -1,5 +1,4 @@
-import { db, sql } from '../client.js';
-
+import { db, sql } from "../client.js";
 
 /*
 CREATE TABLE IF NOT EXISTS FriendStates (
