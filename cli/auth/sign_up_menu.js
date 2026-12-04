@@ -3,6 +3,7 @@ import { signUp } from "../../db/queries/users.js";
 import { setTimeout } from "node:timers/promises";
 
 export async function signUpMenu() {
+  console.clear();
   const email = await input({
     message: "Email:",
   });

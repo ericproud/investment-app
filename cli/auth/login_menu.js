@@ -3,6 +3,7 @@ import { login, getDisplayName } from "../../db/queries/users.js";
 import { setTimeout } from "node:timers/promises";
 
 export async function loginMenu(session) {
+  console.clear();
   const email = await input({
     message: "Email:",
   });

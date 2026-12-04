@@ -6,6 +6,7 @@ import { analyticsMenu } from "./analytics_menu.js";
 import { runAction } from "./menu_helpers.js";
 
 export async function dashboardMenu(session) {
+  console.clear();
   console.log("Dashboard - " + session.display_name);
   const menu = await select({
     message: "Select an option:",

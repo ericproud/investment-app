@@ -4,21 +4,23 @@ import * as cash from "../../db/queries/cash_transactions.js";
 import { createStockTransaction, getStockTransactions } from "../../db/queries/stock_transactions.js";
 import { getPortfolioHoldingValues, getPortfolioHoldings } from "../../db/queries/portfolio_holdings.js";
 import { getPortfolioCloseHistory } from "../../db/queries/data.js";
-import { choose, textInput, numberInput, symbolInput, dateRange, runAction } from "./menu_helpers.js";
+import { choose, textInput, numberInput, symbolInput, dateRange, runAction, leave, printTable } from "./menu_helpers.js";
 
 export async function portfolioMenu(session) {
+  console.clear();
   const user = session.user_id;
   while (true) {
     const items = await portfolios.getPortfolios(user);
     const id = await choose("My portfolios:", [
       { name: "Create portfolio", value: "create" },
-      ...items.map(item => ({ name: item.label + " (#" + item.id + ")", value: Number(item.id) })),
+      ...items.map((item) => ({ name: item.label + " (#" + item.id + ")", value: Number(item.id) })),
     ]);
     if (id === null) return;
     if (id === "create") {
       await runAction(async () => portfolios.createPortfolio(user, await textInput("Portfolio label:", 64)));
       continue;
     }
+    console.clear();
     await portfolioDetail(user, id);
   }
 }
@@ -26,52 +28,65 @@ export async function portfolioMenu(session) {
 async function portfolioDetail(user, id) {
   const actions = [
     ["View portfolio and current value", "view"],
-    ["Deposit cash", "deposit"], ["Withdraw cash", "withdrawal"],
+    ["Deposit cash", "deposit"],
+    ["Withdraw cash", "withdrawal"],
     ["Transfer cash to another portfolio", "transfer"],
-    ["Buy stock", "buy"], ["Sell stock", "sell"],
-    ["Cash history", "cashHistory"], ["Stock trade history", "stockHistory"],
+    ["Buy stock", "buy"],
+    ["Sell stock", "sell"],
+    ["Cash history", "cashHistory"],
+    ["Stock trade history", "stockHistory"],
     ["Historical closing prices for held stock", "heldHistory"],
     ["Delete portfolio", "delete"],
   ].map(([name, value]) => ({ name, value }));
 
   while (true) {
-    const action = await choose("Portfolio #" + id, actions);
+    const portfolio = await portfolios.getPortfolio(user, id);
+    const action = await choose("Portfolio: " + portfolio[0].label, actions);
     if (action === null) return;
     let deleted = false;
     await runAction(async () => {
       switch (action) {
         case "view":
-          console.table(await portfolios.getPortfolio(user, id));
-          console.table(await getPortfolioHoldingValues(user, id));
-          console.table([await portfolios.getPortfolioValue(user, id)]);
+          const holdingValues = await getPortfolioHoldingValues(user, id);
+          if (holdingValues.length > 0) {
+            printTable(await getPortfolioHoldingValues(user, id));
+          }
+          printTable([await portfolios.getPortfolioValue(user, id)]);
           break;
         case "deposit":
         case "withdrawal":
-          await cash.makeCashTransactionInPortfolio(user, id, action,
-            await numberInput("Amount:", 0.0001));
+          await cash.makeCashTransactionInPortfolio(user, id, action, await numberInput("Amount:", 0.0001));
           break;
         case "transfer": {
-          const destinations = (await portfolios.getPortfolios(user))
-            .filter(row => Number(row.id) !== id);
-          const incoming = await choose("Transfer to:", destinations.map(row => ({
-            name: row.label, value: Number(row.id),
-          })));
+          const destinations = (await portfolios.getPortfolios(user)).filter((row) => Number(row.id) !== id);
+          const incoming = await choose(
+            "Transfer to:",
+            destinations.map((row) => ({
+              name: row.label,
+              value: Number(row.id),
+            })),
+          );
           if (incoming !== null) {
-            await cash.makeCashTransactionBetweenPortfolios(user, incoming, id,
-              await numberInput("Amount:", 0.0001));
+            await cash.makeCashTransactionBetweenPortfolios(user, incoming, id, await numberInput("Amount:", 0.0001));
           }
           break;
         }
         case "buy":
         case "sell":
-          await createStockTransaction(user, id, await symbolInput(),
-            await numberInput("Shares:", 0.000001), await numberInput("Share price:", 0), action);
+          await createStockTransaction(
+            user,
+            id,
+            await symbolInput(),
+            await numberInput("Shares:", 0.000001),
+            await numberInput("Share price:", 0),
+            action,
+          );
           break;
         case "cashHistory":
-          console.table(await cash.getCashTransactionsInPortfolio(user, id));
+          printTable(await cash.getCashTransactionsInPortfolio(user, id));
           break;
         case "stockHistory":
-          console.table(await getStockTransactions(user, id));
+          printTable(await getStockTransactions(user, id));
           break;
         case "heldHistory": {
           const holdings = await getPortfolioHoldings(user, id);
@@ -79,11 +94,15 @@ async function portfolioDetail(user, id) {
             console.log("No stocks are held in this portfolio.");
             break;
           }
-          const symbol = await choose("Select held stock:", holdings.map(row => ({
-            name: row.stock_symbol, value: row.stock_symbol,
-          })));
+          const symbol = await choose(
+            "Select held stock:",
+            holdings.map((row) => ({
+              name: row.stock_symbol,
+              value: row.stock_symbol,
+            })),
+          );
           if (symbol !== null) {
-            console.table(await getPortfolioCloseHistory(user, id, symbol, ...await dateRange()));
+            printTable(await getPortfolioCloseHistory(user, id, symbol, ...(await dateRange())));
           }
           break;
         }
@@ -94,6 +113,7 @@ async function portfolioDetail(user, id) {
           }
           break;
       }
+      await leave();
     });
     if (deleted) return;
   }

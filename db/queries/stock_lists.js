@@ -1,5 +1,4 @@
-import { db, sql } from '../client.js';
-
+import { db, sql } from "../client.js";
 
 /*
 CREATE TABLE IF NOT EXISTS StockLists (
@@ -97,6 +96,23 @@ export async function getStockList(user_id, stock_list_id) {
   });
 }
 
+export async function getStockListHoldings(user_id, stock_list_id) {
+  return await db.tx(async (tx) => {
+    const viewableStockLists = await getViewableStockLists(user_id);
+
+    if (!viewableStockLists.some((list) => Number(list.id) === Number(stock_list_id))) {
+      throw new Error("Invalid stock list");
+    }
+
+    return await tx.query(sql`
+      SELECT stock_symbol, num_shares
+      FROM StockListHoldings
+      WHERE stock_list_id = ${stock_list_id}
+      ORDER BY stock_symbol;
+      `);
+  });
+}
+
 export async function deleteStockList(user_id, stock_list_id) {
   return await db.tx(async (tx) => {
     const owned = await tx.query(sql`
@@ -141,7 +157,7 @@ export async function changeStockListPublicStatus(user_id, stock_list_id, is_pub
 }
 
 export async function renameStockList(user_id, stock_list_id, label) {
-  if (typeof label !== 'string' || !label.trim()) {
+  if (typeof label !== "string" || !label.trim()) {
     throw new Error("Stock list label is required");
   }
   label = label.trim();
@@ -164,12 +180,7 @@ export async function renameStockList(user_id, stock_list_id, label) {
   return updated[0].id;
 }
 
-export async function setStockListHolding(
-  user_id,
-  stock_list_id,
-  stock_symbol,
-  num_shares,
-) {
+export async function setStockListHolding(user_id, stock_list_id, stock_symbol, num_shares) {
   if (!Number.isFinite(num_shares) || num_shares <= 0) {
     throw new Error("Invalid number of shares");
   }
@@ -196,11 +207,7 @@ export async function setStockListHolding(
   });
 }
 
-export async function removeStockListHolding(
-  user_id,
-  stock_list_id,
-  stock_symbol,
-) {
+export async function removeStockListHolding(user_id, stock_list_id, stock_symbol) {
   return await db.tx(async (tx) => {
     const owned = await tx.query(sql`
       SELECT id
