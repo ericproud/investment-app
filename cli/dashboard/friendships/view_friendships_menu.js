@@ -52,10 +52,5 @@ export async function viewFriendshipsMenu(session) {
     console.log(`    ${friend_display_name} (#${friend_user_id}) - requested at ${incomingFriendship.requested_at}`);
   }
 
-  await select({
-    message: "Select an option:",
-    choices: [{ name: "Go Back", value: "manageFriendships" }],
-  });
-
   await leave();
 }

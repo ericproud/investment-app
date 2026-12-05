@@ -52,7 +52,7 @@ async function portfolioDetail(user, id) {
         case "view":
           const holdingValues = await getPortfolioHoldingValues(user, id);
           if (holdingValues.length > 0) {
-            printTable(await getPortfolioHoldingValues(user, id));
+            printTable(holdingValues);
           }
           printTable([await portfolios.getPortfolioValue(user, id)]);
           break;

@@ -11,11 +11,11 @@ export async function stockListMenu(session, ownedOnly) {
   while (true) {
     const rows = (await lists.getViewableStockLists(user)).filter((row) => (Number(row.user_id) === Number(user)) === ownedOnly);
     const options = rows.map((row) => ({
-      name: row.label + " [" + row.visibility + "]",
+      name: row.label + " (#" + row.id + ") — " + row.owner_name + " [" + row.visibility + "]",
       value: Number(row.id),
     }));
     if (ownedOnly) options.unshift({ name: "Create private stock list", value: "create" });
-    if (ownedOnly) options.unshift({ name: "My reviews (including formerly accessible lists)", value: "myReviews" });
+    options.unshift({ name: "My reviews (including formerly accessible lists)", value: "myReviews" });
     const id = await choose("Stock lists:", options);
     if (id === null) return;
     if (id === "create") {
@@ -115,7 +115,7 @@ async function listDetail(user, id, owned) {
           await lists.removeStockListHolding(user, id, await symbolInput());
           break;
         case "visibility":
-          await lists.changeStockListPublicStatus(user, id, await confirm({ message: "input y for public, N for private:", default: false }));
+          await lists.changeStockListPublicStatus(user, id, await confirm({ message: "Make this list public?", default: false }));
           break;
         case "share":
           await shares.shareStockList(user, await getUserId(await textInput("Friend display name:", 64)), id);
@@ -135,9 +135,6 @@ async function listDetail(user, id, owned) {
       }
       await leave();
     });
-    if (deleted) {
-      await leave();
-      return;
-    }
+    if (deleted) return;
   }
 }

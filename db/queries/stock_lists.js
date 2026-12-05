@@ -53,7 +53,7 @@ export async function getViewableStockLists(user_id) {
         AND f.high_user_id = GREATEST(l.user_id, s.recipient_user_id)
         AND f.friend_state = 'accepted'
     )
-    SELECT l.id, l.user_id, l.label, l.is_public,
+    SELECT l.id, l.user_id, l.label, l.is_public, owner.display_name AS owner_name,
       CASE
         WHEN l.is_public THEN 'public'
         WHEN EXISTS (
@@ -62,6 +62,7 @@ export async function getViewableStockLists(user_id) {
         ELSE 'private'
       END AS visibility
     FROM StockLists l
+    JOIN Users owner ON owner.id = l.user_id
     WHERE l.is_public OR l.user_id = ${user_id}
       OR EXISTS (
         SELECT 1 FROM ActiveShares s
