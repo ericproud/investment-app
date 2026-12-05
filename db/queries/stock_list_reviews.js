@@ -77,12 +77,15 @@ export async function getMyStockListReviews(user_id) {
   `);
 }
 
-export async function deleteStockListReview(user_id, stock_list_id) {
+export async function deleteStockListReview(user_id, stock_list_id, reviewer_user_id = user_id) {
   const deleted = await db.query(sql`
-    DELETE FROM StockListReviews
-    WHERE stock_list_id = ${stock_list_id}
-      AND reviewer_user_id = ${user_id}
-    RETURNING stock_list_id;
+    DELETE FROM StockListReviews AS r
+    USING StockLists AS l
+    WHERE r.stock_list_id = l.id
+      AND r.stock_list_id = ${stock_list_id}
+      AND r.reviewer_user_id = ${reviewer_user_id}
+      AND (r.reviewer_user_id = ${user_id} OR l.user_id = ${user_id})
+    RETURNING r.stock_list_id;
   `);
   if (deleted.length !== 1) {
     throw new Error("No review to delete");

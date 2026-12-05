@@ -65,6 +65,7 @@ async function listDetail(user, id, owned) {
       ["Revoke share", "unshare"],
       ["View recipients", "recipients"],
       ["Delete list", "delete"],
+      ["Delete a review on this list", "moderateReview"],
     );
 
   while (true) {
@@ -88,6 +89,22 @@ async function listDetail(user, id, owned) {
         case "deleteReview":
           await reviews.deleteStockListReview(user, id);
           break;
+        case "moderateReview": {
+          const entries = await reviews.getStockListReviews(user, id);
+          if (!entries.length) {
+            console.log("No reviews to delete.");
+            break;
+          }
+          const reviewer = await choose("Select review to delete:", entries.map(row => ({
+            name: "Reviewer #" + row.reviewer_user_id + ": " +
+              row.review_body.replace(/\s+/g, " ").slice(0, 80),
+            value: Number(row.reviewer_user_id),
+          })));
+          if (reviewer !== null && await confirm({ message: "Delete this review?", default: false })) {
+            await reviews.deleteStockListReview(user, id, reviewer);
+          }
+          break;
+        }
         case "rename":
           await lists.renameStockList(user, id, await textInput("New label:", 128));
           break;
