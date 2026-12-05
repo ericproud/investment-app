@@ -97,12 +97,20 @@ export async function createStockStat(stock_symbol, from_date, to_date, transact
             MAX(percent_return) FILTER (WHERE stock_symbol = ${stock_symbol}) AS stock_return
           FROM ReturnData
           GROUP BY at_date
+        ), PriceVariation AS (
+          SELECT STDDEV_SAMP(close_price) / NULLIF(AVG(close_price), 0)
+            AS coefficient_of_variance
+          FROM Data
+          WHERE stock_symbol = ${stock_symbol}
+            AND at_date BETWEEN ${from_date} AND ${to_date}
+        ), MarketBeta AS (
+          SELECT COVAR_SAMP(market_return, stock_return)
+            / NULLIF(VAR_SAMP(market_return), 0) AS beta
+          FROM AlignedReturns
+          WHERE stock_return IS NOT NULL AND market_return IS NOT NULL
         )
-      SELECT
-        STDDEV(stock_return) / NULLIF(AVG(stock_return), 0) AS coefficient_of_variance,
-        COVAR_SAMP(market_return, stock_return) / NULLIF(VARIANCE(market_return), 0) AS beta
-      FROM AlignedReturns
-      WHERE stock_return IS NOT NULL AND market_return IS NOT NULL;
+      SELECT PriceVariation.coefficient_of_variance, MarketBeta.beta
+      FROM PriceVariation CROSS JOIN MarketBeta;
       `);
 
     if (stockStats.length !== 1 ||
