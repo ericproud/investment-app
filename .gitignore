@@ -20,3 +20,7 @@ Thumbs.db
 
 db/static_data/SP500New.csv
 db/static_data/StockSymbols.csv
+
+.venv/
+__pycache__/
+*.pyc
