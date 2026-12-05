@@ -3,6 +3,7 @@ import { getCloseHistory, getData, addNewData } from "../../db/queries/data.js";
 import { getStockStat } from "../../db/queries/stock_stats.js";
 import { getStockPairStats } from "../../db/queries/stock_pair_stats.js";
 import { getPricePredictions } from "../../db/queries/predictions.js";
+import { formatPricePlot } from "./price_plot.js";
 import { getPortfolioStats, getStockListStats } from "../../db/queries/collection_stats.js";
 import { getPortfolios } from "../../db/queries/portfolios.js";
 import { getViewableStockLists } from "../../db/queries/stock_lists.js";
@@ -37,9 +38,13 @@ export async function analyticsMenu(session) {
         case "data":
           printTable(await getData(await symbolInput(), ...(await dateRange())));
           break;
-        case "history":
-          printTable(await getCloseHistory(await symbolInput(), ...(await dateRange())));
+        case "history": {
+          const symbol = await symbolInput();
+          const rows = await getCloseHistory(symbol, ...(await dateRange()));
+          printTable(rows);
+          console.log(formatPricePlot(rows, "close_price", symbol + " - historical close"));
           break;
+        }
         case "add":
           await addNewData(
             await symbolInput(),
@@ -74,10 +79,14 @@ export async function analyticsMenu(session) {
           }
           break;
         }
-        case "prediction":
+        case "prediction": {
           console.log("Illustrative linear extrapolation, not a market forecast.");
-          printTable(await getPricePredictions(await symbolInput(), ...(await dateRange())));
+          const symbol = await symbolInput();
+          const rows = await getPricePredictions(symbol, ...(await dateRange()));
+          printTable(rows);
+          console.log(formatPricePlot(rows, "predicted_close", symbol + " - illustrative future close"));
           break;
+        }
       }
       await leave();
     });
