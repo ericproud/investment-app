@@ -58,11 +58,11 @@ export async function createStockTransaction(user_id, portfolio_id, stock_symbol
     throw new Error("Invalid transaction type");
   }
 
-  if (num_shares <= 0) {
+  if (!Number.isFinite(num_shares) || num_shares <= 0) {
     throw new Error("Invalid number of shares");
   }
 
-  if (share_price < 0) {
+  if (!Number.isFinite(share_price) || share_price < 0) {
     throw new Error("Invalid share price");
   }
 
