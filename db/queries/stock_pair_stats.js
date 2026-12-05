@@ -30,6 +30,7 @@ export async function getStockPairStats(stock_symbol_1, stock_symbol_2, from_dat
   }
 
   return await db.tx(async (tx) => {
+    await tx.query(sql`LOCK TABLE HistData, NewData IN SHARE MODE;`);
     let stockPairStats = await tx.query(sql`
       SELECT covariance, correlation
       FROM StockPairStats
@@ -74,6 +75,7 @@ export async function createStockPairStats(stock_symbol_1, stock_symbol_2, from_
   }
 
   const calculate = async (tx) => {
+    await tx.query(sql`LOCK TABLE HistData, NewData IN SHARE MODE;`);
     const stockPairStats = await tx.query(sql`
       WITH 
         PreviousClose AS (

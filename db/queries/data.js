@@ -41,6 +41,7 @@ export async function addNewData(
   }
 
   return await db.tx(async (tx) => {
+    await tx.query(sql`LOCK TABLE HistData, NewData IN SHARE ROW EXCLUSIVE MODE;`);
     const existing = await tx.query(sql`
       SELECT stock_symbol
       FROM HistData

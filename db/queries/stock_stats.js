@@ -50,6 +50,7 @@ import { validateDateRange } from './date_validation.js';
 export async function getStockStat(stock_symbol, from_date, to_date) {
   validateDateRange(from_date, to_date);
   return await db.tx(async (tx) => {
+    await tx.query(sql`LOCK TABLE HistData, NewData IN SHARE MODE;`);
     let stockStats = await tx.query(sql`
       SELECT coefficient_of_variance, beta
       FROM StockStats
@@ -77,6 +78,7 @@ export async function getStockStat(stock_symbol, from_date, to_date) {
 export async function createStockStat(stock_symbol, from_date, to_date, transaction = null) {
   validateDateRange(from_date, to_date);
   const calculate = async (tx) => {
+    await tx.query(sql`LOCK TABLE HistData, NewData IN SHARE MODE;`);
     const stockStats = await tx.query(sql`
       WITH 
         PreviousClose AS (
