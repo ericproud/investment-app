@@ -4,6 +4,8 @@ import * as cash from "../../db/queries/cash_transactions.js";
 import { createStockTransaction, getStockTransactions } from "../../db/queries/stock_transactions.js";
 import { getPortfolioHoldingValues, getPortfolioHoldings } from "../../db/queries/portfolio_holdings.js";
 import { getPortfolioCloseHistory } from "../../db/queries/data.js";
+import { getPortfolioPricePredictions } from "../../db/queries/predictions.js";
+import { formatPricePlot } from "./price_plot.js";
 import { choose, textInput, numberInput, symbolInput, dateRange, runAction, leave, printTable } from "./menu_helpers.js";
 
 export async function portfolioMenu(session) {
@@ -35,7 +37,8 @@ async function portfolioDetail(user, id) {
     ["Sell stock", "sell"],
     ["Cash history", "cashHistory"],
     ["Stock trade history", "stockHistory"],
-    ["Historical closing prices for held stock", "heldHistory"],
+    ["Historical closing prices for held stock (table and graph)", "heldHistory"],
+    ["Future price predictions for held stock (table and graph)", "heldPrediction"],
     ["Delete portfolio", "delete"],
   ].map(([name, value]) => ({ name, value }));
 
@@ -88,7 +91,8 @@ async function portfolioDetail(user, id) {
         case "stockHistory":
           printTable(await getStockTransactions(user, id));
           break;
-        case "heldHistory": {
+        case "heldHistory":
+        case "heldPrediction": {
           const holdings = await getPortfolioHoldings(user, id);
           if (holdings.length === 0) {
             console.log("No stocks are held in this portfolio.");
@@ -102,7 +106,12 @@ async function portfolioDetail(user, id) {
             })),
           );
           if (symbol !== null) {
-            printTable(await getPortfolioCloseHistory(user, id, symbol, ...(await dateRange())));
+            const prediction = action === "heldPrediction";
+            const query = prediction ? getPortfolioPricePredictions : getPortfolioCloseHistory;
+            const rows = await query(user, id, symbol, ...(await dateRange()));
+            printTable(rows);
+            console.log(formatPricePlot(rows, prediction ? "predicted_close" : "close_price",
+              symbol + (prediction ? " - illustrative future close" : " - historical close")));
           }
           break;
         }

@@ -1,5 +1,6 @@
 import { db, sql } from '../client.js';
 import { dateNumber } from './date_validation.js';
+import { getPortfolioHoldings } from './portfolio_holdings.js';
 
 export async function getPricePredictions(stock_symbol, from_date, to_date) {
   const from = dateNumber(from_date);
@@ -35,4 +36,12 @@ export async function getPricePredictions(stock_symbol, from_date, to_date) {
     });
   }
   return result;
+}
+
+export async function getPortfolioPricePredictions(user_id, portfolio_id, stock_symbol, from_date, to_date) {
+  const holdings = await getPortfolioHoldings(user_id, portfolio_id);
+  if (!holdings.some(row => row.stock_symbol === stock_symbol)) {
+    throw new Error("Stock is not held in this portfolio");
+  }
+  return await getPricePredictions(stock_symbol, from_date, to_date);
 }
